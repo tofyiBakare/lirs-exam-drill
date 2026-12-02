@@ -169,7 +169,11 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .examhud .timer.warn{background:var(--bad-soft);border-color:var(--bad)}
 .examhud .timer.paused{background:var(--warn-soft);border-color:var(--warn)}
 .btn.ghost{background:none}
-.who{position:relative}
+.who{position:relative;display:flex;align-items:center;gap:8px}
+.who[hidden]{display:none!important}
+.signout{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.signout svg{width:16px;height:16px}
+.examlive .signout{display:none}
 .avatar{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-weight:700;cursor:pointer;text-transform:uppercase}
 .whomenu{position:absolute;right:0;top:44px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:220px;max-width:calc(100vw - 32px);font-size:.85rem;color:var(--muted);box-shadow:0 8px 24px var(--scrim);z-index:40}
 .whomenu b{color:var(--ink);overflow-wrap:anywhere}
@@ -373,6 +377,7 @@ footer{padding-top:8px;border-top:1px solid var(--line)}
         <button class="btn small ghost" id="exitExam">Exit</button>
       </div>
       <div class="who" id="who" hidden>
+        <button class="btn small signout" id="signOutBar" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5M5 12h11"/></svg><span>Sign out</span></button>
         <button class="avatar" id="whoBtn" aria-expanded="false" aria-controls="whoMenu" title="Account"></button>
         <div class="whomenu" id="whoMenu" hidden><span>Signed in as<br><b id="whoEmail"></b></span><button class="btn small" id="signOut">Sign out</button></div>
       </div>
@@ -1133,9 +1138,7 @@ function showApp(){
 }
 const AUTH = {
   signin: {sub: 'Sign in to see your progress, misses, stars and every mock exam attempt.', btn: 'Sign in', pw: true, pwLabel: 'Password', email: true,
-           links: [['signup','Create an account'],['forgot','Forgot password?']]},
-  signup: {sub: 'Create an account. Your progress and exam attempts are saved to it, so you can pick up on any device.', btn: 'Create account', pw: true, pwLabel: 'Choose a password (at least 6 characters)', email: true,
-           links: [['signin','I already have an account']]},
+           links: [['forgot','Forgot password?']]},
   forgot: {sub: 'Enter your email and we’ll send you a link to set a new password.', btn: 'Send reset link', pw: false, email: true,
            links: [['signin','Back to sign in']]},
   newpw:  {sub: 'Set a new password for your account.', btn: 'Save new password', pw: true, pwLabel: 'New password (at least 6 characters)', email: false, links: []}
@@ -1186,10 +1189,6 @@ async function onAuthSubmit(e){
     if (authView==='signin'){
       const {data, error} = await sb.auth.signInWithPassword({email, password: pw}); if (error) throw error;
       onSignedIn(data.user);
-    } else if (authView==='signup'){
-      const {data, error} = await sb.auth.signUp({email, password: pw, options: {emailRedirectTo: location.origin + location.pathname}}); if (error) throw error;
-      if (data.session) onSignedIn(data.user);
-      else showAuth('signin', 'Account created. Check your email for a confirmation link, then sign in.', 'ok');
     } else if (authView==='forgot'){
       const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo: location.origin + location.pathname}); if (error) throw error;
       showAuth('signin', 'If that email has an account, a reset link is on its way.', 'ok');
@@ -1239,7 +1238,9 @@ async function bootWeb(){
   if (!ok){ syncState = 'nosetup'; loadLocal(); showApp(); return; }
   sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
   document.getElementById('authForm').onsubmit = onAuthSubmit;
-  document.getElementById('signOut').onclick = async ()=>{ try { await sb.auth.signOut(); } catch(e){} onSignedOut(); };
+  const doSignOut = async ()=>{ document.getElementById('whoMenu').hidden = true; try { await sb.auth.signOut(); } catch(e){} onSignedOut(); };
+  document.getElementById('signOut').onclick = doSignOut;
+  document.getElementById('signOutBar').onclick = doSignOut;
   const recovering = /type=recovery/.test(location.hash);
   sb.auth.onAuthStateChange((event, session)=>{
     if (event==='PASSWORD_RECOVERY') showAuth('newpw');
